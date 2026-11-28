@@ -39,7 +39,15 @@ def all_descriptions(payloads: list[dict]) -> list[tuple[str, str]]:
 
 
 def test_登録されるコマンドの一覧(command_payloads):
-    assert [c["name"] for c in command_payloads] == ["health_check", "register", "auth", "update_grades", "edit_student", "list_students", "delete_student", "export_students", "import_students"]
+    assert [c["name"] for c in command_payloads] == ["help", "health_check", "register", "auth", "update_grades", "edit_student", "list_students", "delete_student", "export_students", "import_students"]
+
+
+def test_helpではすべてのコマンドの使い方を選べる(command_payloads):
+    # 新しいコマンドを追加したら、commands/help_topics.py にも使い方を書く
+    help_command = next(c for c in command_payloads if c["name"] == "help")
+    option = next(o for o in help_command["options"] if o["name"] == "command")
+    assert not option["required"]
+    assert sorted(choice["value"] for choice in option["choices"]) == sorted(c["name"] for c in command_payloads)
 
 
 def test_説明文はDiscordの上限文字数以内(command_payloads):
