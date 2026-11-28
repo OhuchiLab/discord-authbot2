@@ -18,6 +18,7 @@ python -m authbot
 ### 1.1 OS の起動時に自動で立ち上げる (Linux Mint / Ubuntu)
 
 `.env` を作成したうえで、次のコマンドを実行します (管理者のパスワードを求められます)。
+Python の仮想環境を作るために `python3-venv` が必要です (無い場合は `sudo apt install python3-venv` で入れてください)。
 Bot は実行したユーザーの権限で動き、異常終了したときは自動で再起動します。
 
 ```shell

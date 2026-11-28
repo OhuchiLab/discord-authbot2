@@ -27,7 +27,8 @@ SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 # このスクリプトは scripts/ にあるので、1 つ上がプロジェクトのフォルダ
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VENV_PYTHON="${PROJECT_DIR}/.venv/bin/python"
+VENV_DIR="${PROJECT_DIR}/.venv"
+VENV_PYTHON="${VENV_DIR}/bin/python"
 
 # sudo で実行された場合も、元のユーザーで Bot を動かす
 RUN_USER="${SUDO_USER:-$(id -un)}"
@@ -71,6 +72,39 @@ EOF
 }
 
 # -----------------------------------------------------------------------------
+# Python の仮想環境 (.venv) を用意する
+#
+# Linux Mint / Ubuntu では python3-venv パッケージが無いと、venv の作成が途中で失敗し、
+# pip の入っていない .venv が残る (そのまま使うと「No module named pip」になる)。
+# そのような .venv は作り直し、作れなければ必要なパッケージを案内する。
+# -----------------------------------------------------------------------------
+prepare_venv() {
+    if [[ -x "${VENV_PYTHON}" ]] && ! "${VENV_PYTHON}" -m pip --version > /dev/null 2>&1; then
+        echo "Python の仮想環境 (.venv) に pip が入っていないため、作り直します..."
+        rm -rf "${VENV_DIR}"
+    fi
+
+    if [[ -x "${VENV_PYTHON}" ]]; then
+        return
+    fi
+
+    if ! command -v python3 > /dev/null 2>&1; then
+        echo "エラー: python3 が見つかりません。次のコマンドでインストールしてから、もう一度実行してください。" >&2
+        echo "         sudo apt install python3 python3-venv" >&2
+        exit 1
+    fi
+
+    echo "Python の仮想環境 (.venv) を作成します..."
+    if ! python3 -m venv "${VENV_DIR}" || ! "${VENV_PYTHON}" -m pip --version > /dev/null 2>&1; then
+        rm -rf "${VENV_DIR}"
+        echo "エラー: Python の仮想環境 (.venv) を作れませんでした。" >&2
+        echo "       次のコマンドで venv の部品をインストールしてから、もう一度実行してください。" >&2
+        echo "         sudo apt install python3-venv" >&2
+        exit 1
+    fi
+}
+
+# -----------------------------------------------------------------------------
 # 事前チェック: 起動に必要なものが揃っているか
 # -----------------------------------------------------------------------------
 check_requirements() {
@@ -85,10 +119,7 @@ check_requirements() {
         exit 1
     fi
 
-    if [[ ! -x "${VENV_PYTHON}" ]]; then
-        echo "Python の仮想環境 (.venv) が無いため作成します..."
-        python3 -m venv "${PROJECT_DIR}/.venv"
-    fi
+    prepare_venv
     echo "必要なライブラリをインストールします..."
     "${VENV_PYTHON}" -m pip install --quiet -r "${PROJECT_DIR}/requirements.txt"
 }
