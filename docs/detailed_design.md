@@ -20,6 +20,9 @@ discord-authbot2/
 │       ├── main.py            # 設定を読み込み、各部品を組み立てて Bot を起動する
 │       ├── bot.py             # Bot 本体 (AuthBot)。Discord のイベントを events へ振り分ける
 │       ├── commands/          # スラッシュコマンド (1 コマンド 1 ファイル)
+│       │   ├── help.py                # /help
+│       │   ├── help_view.py           # /help の表示 (一覧・使い方、コマンドを選ぶメニュー)
+│       │   ├── help_topics.py         # /help で表示するコマンドごとの使い方
 │       │   ├── health_check.py
 │       │   ├── register.py
 │       │   ├── auth.py
@@ -282,6 +285,7 @@ classDiagram
 
 | コマンド | ファイル | 引数 | 処理 |
 | --- | --- | --- | --- |
+| `/help` | `help.py` | `command` (コマンド名の選択式、省略可) | `defer` → `RoleController.is_admin()` → 登録済みのコマンドの定義からオプションの一覧を作る → `HelpView` で一覧 (`command` 省略時) か、そのコマンドの使い方を表示 |
 | `/health_check` | `health_check.py` | なし | "I'm alive!" と返す |
 | `/register` | `register.py` | `name`, `student_number`, `grade` (選択式), `email` | `defer` → `RoleController.is_admin()` → `StudentController.register_student()` → 結果を返す |
 | `/auth` | `auth.py` | なし | `defer` → `OnboardingController.request_auth()` の戻り値を返す |
@@ -296,6 +300,27 @@ classDiagram
 - 管理者用のコマンドは、説明文を「【管理者用】」で始める。説明文は Discord の上限 (100 文字) 以内とする (`tests/api/test_commands_api.py` で検査)。
 - 学年のオプションは `grade_option.GradeOption` を型に使う。Discord には「OB/OG (卒業・修了)」「教員 (TEACHER)」のような表示名の選択肢として表示され、処理には `Grade` として渡される。
 - Discord はコマンドに 3 秒以内の応答を求めるため、Discord の操作を伴うコマンドは先に `defer` (「考え中」表示) し、`followup` で結果を返す。
+
+#### `help_view.py` — `HelpView(discord.ui.View)` / `help_topics.py` — `HELP_TOPICS`
+
+`/help` の表示。コマンドごとの使い方 (一言の説明・どんなときに使うか・手順・入力例・注意) は `help_topics.HELP_TOPICS` に文章として持ち、
+オプションの一覧 (名前・必須か・説明・選択肢) は Bot に登録されたコマンドの定義 (`app_commands.describe` の説明) から作る。
+こうしておくと、オプションを変えても使い方の表示がずれない。
+
+| 表示 | 内容 |
+| --- | --- |
+| 一覧 (`render_overview()`) | Bot でできること、はじめての人向けの認証のしかた、誰でも使えるコマンド。管理者には、管理者用のコマンドと仕事の流れ (変更履歴の残るチャンネル名を含む) も表示する |
+| 使い方 (`render_topic()`) | `/コマンド — 一言の説明`、管理者用ならその旨、使い方 (番号付きの手順)、オプション、入力例、注意・困ったとき |
+
+| 操作部品 | メソッド | 処理 |
+| --- | --- | --- |
+| コマンドのセレクトメニュー | `show_topic(interaction, command)` | そのコマンドの使い方に切り替える。一般のメンバーのメニューには、誰でも使えるコマンドだけを並べる |
+| ◀ 一覧に戻る (使い方の表示中のみ) | `show_overview(interaction)` | 一覧に戻る |
+| (全操作) | `interaction_check(interaction)` | `/help` を実行した人以外の操作は受け付けない |
+
+- 文中の `{domain}` は、設定の `ALLOWED_EMAIL_DOMAIN` に置き換えて表示する。
+- `command` オプションで管理者用のコマンドを指定した場合は、一般のメンバーにも使い方を表示する (コマンドの説明は Discord 上でも誰でも見られるため)。
+- すべてのコマンドに使い方があること (`/help` の選択肢 = 登録されたコマンド) は `tests/api/test_commands_api.py` で、表示が Discord の埋め込み表示の上限に収まることは `tests/functional/test_f17_help.py` で検査する。
 
 #### `list_students_view.py` — `StudentListView(discord.ui.View)`
 
@@ -844,7 +869,7 @@ sequenceDiagram
 
 | やりたいこと | 変更する場所 |
 | --- | --- |
-| スラッシュコマンドを追加する | `commands/` にファイルを追加し、`commands/__init__.py` の `setup_all_commands()` に登録処理を追加。処理の中身は `controllers` に書く |
+| スラッシュコマンドを追加する | `commands/` にファイルを追加し、`commands/__init__.py` の `setup_all_commands()` に登録処理を追加。処理の中身は `controllers` に書く。`commands/help_topics.py` の `HELP_TOPICS` に使い方を追加する (無いと `tests/api/test_commands_api.py` が失敗する) |
 | Discord の新しい操作を使う | `external/discord_gateway.py` にメソッドを追加し、`tests/fakes/fake_discord_gateway.py` にも同じメソッドを追加 (`tests/api/test_fakes_contract.py` が一致を検査する) |
 | 学年を追加する | `several_types/grade.py` の `Grade` と、`several_types/role_definition.py` の `GRADE_ROLES` |
 | ロール名・色を変える | `several_types/role_definition.py` (既存サーバーのロール名は手動で合わせる) |

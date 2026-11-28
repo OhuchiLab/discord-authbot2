@@ -6,6 +6,7 @@ Discord で使用するスラッシュコマンドを定義・実装するパッ
 
 | モジュール | コマンド | 実行できる人 | 内容 |
 | --- | --- | --- | --- |
+| `help` | /help | 全員 | Bot でできることと各コマンドの使い方を表示する (表示は `help_view`、コマンドごとの使い方は `help_topics`) |
 | `health_check` | /health_check | 全員 | Bot が動いているか確認する |
 | `register` | /register | 管理者 | メンバーの学生情報を登録する |
 | `auth` | /auth | 全員 | DM での認証手続きを (再) 開始する |
@@ -32,6 +33,7 @@ from .delete_student import setup_delete_student_command
 from .edit_student import setup_edit_student_command
 from .export_students import setup_export_students_command
 from .health_check import setup_health_check_command
+from .help import setup_help_command
 from .import_students import setup_import_students_command
 from .list_students import setup_list_students_command
 from .register import setup_register_command
@@ -50,6 +52,7 @@ def setup_all_commands(bot: AuthBot) -> None:
     Args:
         bot (AuthBot): Bot 本体
     """
+    setup_help_command(bot)
     setup_health_check_command(bot)
     setup_register_command(bot)
     setup_auth_command(bot)
